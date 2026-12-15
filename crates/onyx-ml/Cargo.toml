@@ -6,8 +6,11 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
-# Not published until v0.1 is done.
-publish = false
+homepage.workspace = true
+readme = "../../README.md"
+keywords = ["onnx", "onnxruntime", "inference", "machine-learning", "laravel"]
+categories = ["science", "web-programming"]
+exclude = ["tests/fixtures/make_models.py"]
 
 [lib]
 # Published as `onyx-ml` because `onyx` is taken on crates.io; code still reads `onyx::…`.

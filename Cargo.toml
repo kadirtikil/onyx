@@ -10,12 +10,18 @@ license = "MIT"
 repository = "https://github.com/kadirtikil/onyx"
 
 [workspace.dependencies]
+# ONNX Runtime 1.31. Pinned exactly while 2.0 is a release candidate. `download-binaries` fetches pyke's prebuilt
+# ONNX Runtime at build time and `copy-dylibs` puts it next to the binary; `ndarray` is left out, tensors are built
+# from plain vectors.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "tracing", "download-binaries", "tls-native", "copy-dylibs", "api-31"] }
 semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
 tempfile = "3"
 thiserror = "2"
+# Pure Rust: no Oniguruma or C++ suffix arrays to build.
+tokenizers = { version = "0.23", default-features = false, features = ["fancy-regex"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 tracing = "0.1"
 

@@ -7,6 +7,7 @@ pub mod manifest;
 pub mod name;
 pub mod prediction;
 pub mod registry;
+pub mod runtime;
 pub mod store;
 
 pub use error::{Error, Result};

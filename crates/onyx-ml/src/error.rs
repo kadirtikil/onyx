@@ -45,6 +45,22 @@ pub enum Error {
     #[error("invalid manifest {path}: {reason}")]
     Manifest { path: PathBuf, reason: String },
 
+    /// Every session of the model is busy and its queue is full. Try again shortly.
+    #[error("model `{0}` is overloaded: its queue is full")]
+    Overloaded(String),
+
+    /// The call didn't finish within its time budget (queue wait included).
+    #[error("model `{0}` timed out")]
+    TimedOut(String),
+
+    /// The input doesn't fit the model: wrong kind, wrong size, empty.
+    #[error("invalid input: {0}")]
+    InvalidInput(String),
+
+    /// ONNX Runtime refused to load or run the model.
+    #[error("{0}")]
+    Runtime(String),
+
     /// A filesystem operation failed.
     #[error("{context} {path}: {source}")]
     Io {

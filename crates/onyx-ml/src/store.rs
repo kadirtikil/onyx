@@ -258,6 +258,13 @@ impl Import {
         self
     }
 
+    /// The model's inputs and outputs, as [`runtime::inspect`](crate::runtime::inspect) reports them.
+    #[must_use]
+    pub fn io(mut self, io: crate::manifest::IoSchema) -> Self {
+        self.manifest.io = Some(io);
+        self
+    }
+
     /// The manifest as it stands, before files are hashed.
     pub fn manifest(&self) -> &Manifest {
         &self.manifest

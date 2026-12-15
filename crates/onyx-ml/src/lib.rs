@@ -5,9 +5,11 @@
 mod error;
 pub mod manifest;
 pub mod name;
+pub mod registry;
 pub mod store;
 
 pub use error::{Error, Result};
 pub use manifest::{Manifest, Task};
 pub use name::{ModelName, Version};
+pub use registry::Registry;
 pub use store::Store;

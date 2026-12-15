@@ -29,6 +29,10 @@ pub enum Error {
     #[error("model `{0}` has no active version")]
     NoActiveVersion(String),
 
+    /// A rollback was asked for, but there is no earlier activation to go back to.
+    #[error("model `{0}` has no earlier activation to roll back to")]
+    NothingToRollBack(String),
+
     /// The model was switched off in the registry.
     #[error("model `{0}` is disabled")]
     ModelDisabled(String),

@@ -3,16 +3,19 @@ resolver = "3"
 members = ["crates/onyx-ml"]
 
 [workspace.package]
-version = "0.0.0"
+version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
 repository = "https://github.com/kadirtikil/onyx"
+homepage = "https://github.com/kadirtikil/onyx"
 
 [workspace.dependencies]
 # ONNX Runtime 1.31. Pinned exactly while 2.0 is a release candidate. `download-binaries` fetches pyke's prebuilt
 # ONNX Runtime at build time and `copy-dylibs` puts it next to the binary; `ndarray` is left out, tensors are built
 # from plain vectors.
+# Laravel Rust is in beta: pinned exactly, bumped only after the test suite passes on the new version.
+laravel-rust = { version = "=0.3.0", default-features = false }
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "tracing", "download-binaries", "tls-native", "copy-dylibs", "api-31"] }
 semver = "1"
 serde = { version = "1", features = ["derive"] }

@@ -29,14 +29,14 @@ Status: plan, revision 3 (2026-12-15). Every recommendation in §13 is accepted.
 - LLM serving. Onyx targets encoders, classifiers, rerankers, embedders, tabular models and small vision models.
 - Training.
 
-### Two crates
+### One crate, a `laravel` feature (decided 2026-12-15)
 
-| Crate | Code reads | Depends on | Holds |
+| Part | Code reads | Depends on | Holds |
 |---|---|---|---|
 | `onyx-ml` | `onyx::…` (`[lib] name = "onyx"`) | `ort`, `tokio`, `tokenizers`, `serde`, `sha2` | Store, manifest, pulls, runtime, tasks, `Registry` trait, `filesystem` registry, fakes |
-| `onyx-laravel` | `onyx_laravel::…` | `onyx-ml`, `laravel-rust` (exact pin) | `OnyxServiceProvider`, config `Section`, migrations, `database` registry, `onyx:*` commands, refresh tick, test helpers |
+| `onyx-ml` with `features = ["laravel"]` | `onyx::laravel::…` | adds `laravel-rust` (exact pin) | `OnyxServiceProvider`, `OnyxConfig` section, migrations, `database` registry, `onyx:*` commands |
 
-- **Why two crates.** Laravel Rust is in beta and pinned exactly, so its churn never reaches the core or its non-Laravel users. The integration is thin: everything it does is a call into the core.
+- **Why a feature, not a second crate.** One thing to publish, version and install. Laravel Rust is optional, so apps outside Laravel never compile it; it is pinned exactly because it is in beta, and a bump ships as a new Onyx release after the tests pass on it. The integration stays thin: everything it does is a call into the core.
 - **One global, installed by the integration.** The core has a process-wide handle (`onyx::install(onyx)`). `onyx::model(..)` uses it. The Laravel provider installs it in `boot`; a plain Rust app calls `onyx::install` itself, or keeps the `Onyx` value and calls `onyx.model(..)`.
 - **Store root.** The core defaults to `./models`. The Laravel integration sets `storage/models`.
 
@@ -149,10 +149,22 @@ The manifest makes a version directory self-describing, so `onyx:sync` can rebui
 
 `Registry` is a trait in the core. Drivers are picked with `ONYX_REGISTRY` in Laravel, or passed to the builder in plain Rust:
 - **`filesystem`** (core; the default outside Laravel): reads manifests only. The active version is the highest version, or a pin in code. Also used for tests and read-only containers. Activation writes a small `active.json` per model.
-- **`database`** (`onyx-laravel`; the default in Laravel apps): the tables below. Activation is shared across servers and works at runtime.
+- **`database`** (the `laravel` feature; the default in Laravel apps): the tables below. Activation is shared across servers and works at runtime.
 - **Later:** an `sqlx` driver in the core behind a feature, so non-Laravel apps get the same tables.
 
 ### 4.3 Tables
+
+**As built in v0.1** (deliberately smaller than the target below; later migrations grow it):
+
+```
+onyx_models          id, name unique, active_version string null, enabled bool, updated_at
+onyx_model_versions  id, model, version (unique with model), task, sha256 char(64), size, manifest text, created_at
+onyx_activations     id, model (indexed), kind ('activate' | 'rollback'), from_version null, to_version, created_at
+```
+
+A NULL `active_version` means the highest registered version runs. `rollback` replays `onyx_activations` as a stack. The registry holds its own connection handle, so calls reach it from any task.
+
+**Target:**
 
 ```
 onyx_models
@@ -350,7 +362,7 @@ Other servers notice an activation through a refresh tick: they compare `onyx_mo
 
 Every command is a thin wrapper around a core function (`onyx::store::pull`, `onyx::store::verify`, …), so non-Laravel apps can call the same operations from their own code. A standalone `onyx` CLI binary for non-Laravel projects comes later (§12).
 
-In Laravel Rust:
+In Laravel Rust. **In v0.1:** `onyx:list`, `show`, `import <path>` (local files; `pull` from remote sources comes next), `sync`, `activate`, `rollback`, `enable`, `disable`, `verify`, `warm`, `predict`.
 
 | Command | Does |
 |---|---|
@@ -380,8 +392,9 @@ In Laravel Rust:
 | `ONYX_THREADS` | `2` | intra-op threads per session |
 | `ONYX_POOL` | `1` | sessions per model |
 | `ONYX_QUEUE_DEPTH` | `64` | pending calls per model before `Overloaded` |
-| `ONYX_TIMEOUT` | `5s` | default call budget, queue wait included |
-| `ONYX_EAGER` | `true` | allow eager loading in this process (§5.3 fallback) |
+| `ONYX_TIMEOUT_MS` | `5000` | default call budget, queue wait included |
+| `ONYX_VERIFY` | `true` | re-hash a version's files before loading it |
+| `ONYX_EAGER` | none | models to load at boot, comma-separated; boot fails if one can't load |
 | `ONYX_REFRESH` | `10s` | registry poll interval, `0` = off |
 | `ONYX_MEMORY_BUDGET` | none | boot-time check |
 | `ONYX_MAX_DOWNLOAD` | `4GB` | refuse bigger pulls |
@@ -416,25 +429,17 @@ Per-model overrides go in the declaration (`.pool(2).threads(4).timeout(..)`) or
 onyx/                              (this folder is still onnx-plugin-laravel-rust)
 ├── Cargo.toml                     workspace: resolver 3, edition 2024, MSRV 1.99, exact pins for laravel-rust and ort
 ├── crates/
-│   ├── onyx-ml/                   [lib] name = "onyx": no Laravel dependency
-│   │   └── src/
-│   │       ├── lib.rs             Onyx, builder, install(), model(), re-exports
-│   │       ├── store/             layout, manifest, atomic writes, sources (hf, url, path)
-│   │       ├── registry/          Registry trait, filesystem driver
-│   │       ├── runtime/           environment, session pool, workers, hot swap, devices
-│   │       ├── tasks/             classify, embed, rerank, tabular, raw: pre/post-processing (from Orca)
-│   │       ├── error.rs
-│   │       └── fake.rs
-│   └── onyx-laravel/              [lib] name = "onyx_laravel"
+│   └── onyx-ml/                   [lib] name = "onyx"; Laravel Rust only with the `laravel` feature
 │       ├── build.rs               rerun-if-changed=database/migrations
 │       ├── database/migrations/   onyx_models, onyx_model_versions, onyx_activations
 │       └── src/
-│           ├── provider.rs        OnyxServiceProvider
-│           ├── config.rs          OnyxConfig (Section), declarations
-│           ├── registry.rs        database driver, #[model]s
-│           ├── disk.rs            pulls from Laravel storage disks
-│           ├── commands/          onyx:*
-│           └── testing.rs         fake wiring for #[laravel::test]
+│           ├── lib.rs             re-exports; install(), model()
+│           ├── onyx.rs            Onyx, builder, ModelCall, hot swap
+│           ├── store.rs           layout, manifest, atomic imports
+│           ├── registry.rs        Registry trait, filesystem driver
+│           ├── runtime/           environment, session pool, workers, pre/post-processing (from Orca)
+│           ├── error.rs
+│           └── laravel/           feature `laravel`: provider, config, database registry, commands
 ├── fixtures/models/
 ├── examples/axum/                 plain Rust usage, no Laravel
 ├── testbed/                       Laravel Rust app
@@ -445,8 +450,7 @@ onyx/                              (this folder is still onnx-plugin-laravel-rus
 
 | Crate | Default | Optional |
 |---|---|---|
-| `onyx-ml` | `pull` (HTTPS downloads via reqwest with rustls) | `coreml`, `cuda`, `system-ort`, `sqlx` (later) |
-| `onyx-laravel` | none | `coreml` and `cuda`, passed through to the core |
+| `onyx-ml` | none in v0.1 (`pull` later: HTTPS downloads via reqwest with rustls) | `laravel`; later `coreml`, `cuda`, `system-ort`, `sqlx` |
 
 ---
 
@@ -500,7 +504,7 @@ onyx/                              (this folder is still onnx-plugin-laravel-rus
 
 **Crate names** (checked on crates.io on 2026-12-15):
 - The bare `onyx` is taken by an unrelated game engine (0.2.0, last updated 2017). So the core is published as **`onyx-ml`** with `[lib] name = "onyx"`, and code still reads `onyx::…`. Other free fallbacks: `onyx-runtime`, `onyx-inference`, `onyx-onnx`. (`onyx-rs` and `onyx-core` are taken.)
-- The Laravel integration is **`onyx-laravel`** (free). The name puts "laravel" second, to describe what it is for, which follows the policy's "X for Laravel" pattern.
+- The Laravel integration is the **`laravel` feature** of `onyx-ml`, documented as "Onyx for Laravel Rust", which follows the policy's "X for Laravel" pattern.
 
 **Trademark.** Laravel's [trademark policy](https://laravel.com/legal/trademark) says any name starting with "Laravel" needs their permission. Its approved naming pattern is "X for Laravel". So:
 - The project is never called "Laravel Onyx".

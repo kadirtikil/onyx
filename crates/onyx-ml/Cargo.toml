@@ -35,3 +35,11 @@ tempfile.workspace = true
 
 [lints]
 workspace = true
+
+[[test]]
+name = "laravel"
+required-features = ["laravel"]
+
+[package.metadata.docs.rs]
+# Laravel Rust's `database` feature needs a driver to compile; apps always pick one.
+features = ["laravel", "laravel-rust/database-sqlite"]

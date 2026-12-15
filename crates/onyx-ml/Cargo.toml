@@ -13,7 +13,12 @@ publish = false
 # Published as `onyx-ml` because `onyx` is taken on crates.io; code still reads `onyx::…`.
 name = "onyx"
 
+[features]
+# Onyx for Laravel Rust: a service provider, a database registry with its migrations, and `onyx:*` commands.
+laravel = ["dep:laravel-rust"]
+
 [dependencies]
+laravel-rust = { workspace = true, optional = true, features = ["database"] }
 ort.workspace = true
 semver.workspace = true
 serde.workspace = true
@@ -25,6 +30,7 @@ tokio.workspace = true
 tracing.workspace = true
 
 [dev-dependencies]
+laravel-rust = { workspace = true, features = ["database-sqlite"] }
 tempfile.workspace = true
 
 [lints]

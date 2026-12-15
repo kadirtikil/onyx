@@ -7,6 +7,7 @@ use std::path::PathBuf;
 /// The variants map to HTTP statuses in the Laravel integration: missing or disabled models are 503, bad input is 422,
 /// integrity and runtime failures are 500.
 #[derive(Debug, thiserror::Error)]
+#[cfg_attr(feature = "laravel", derive(::laravel::errors::Status))]
 #[non_exhaustive]
 pub enum Error {
     /// A model name or version label broke the naming rules.
@@ -15,6 +16,7 @@ pub enum Error {
 
     /// No model with this name is registered.
     #[error("no model named `{0}` is registered")]
+    #[cfg_attr(feature = "laravel", status(503))]
     ModelNotFound(String),
 
     /// The model exists, but not this version.
@@ -27,6 +29,7 @@ pub enum Error {
 
     /// The model is registered but no version of it is active.
     #[error("model `{0}` has no active version")]
+    #[cfg_attr(feature = "laravel", status(503))]
     NoActiveVersion(String),
 
     /// A rollback was asked for, but there is no earlier activation to go back to.
@@ -35,6 +38,7 @@ pub enum Error {
 
     /// The model was switched off in the registry.
     #[error("model `{0}` is disabled")]
+    #[cfg_attr(feature = "laravel", status(503))]
     ModelDisabled(String),
 
     /// A file's contents don't match the sha256 recorded for it, or a required file is missing.
@@ -47,14 +51,17 @@ pub enum Error {
 
     /// Every session of the model is busy and its queue is full. Try again shortly.
     #[error("model `{0}` is overloaded: its queue is full")]
+    #[cfg_attr(feature = "laravel", status(503))]
     Overloaded(String),
 
     /// The call didn't finish within its time budget (queue wait included).
     #[error("model `{0}` timed out")]
+    #[cfg_attr(feature = "laravel", status(504))]
     TimedOut(String),
 
     /// The input doesn't fit the model: wrong kind, wrong size, empty.
     #[error("invalid input: {0}")]
+    #[cfg_attr(feature = "laravel", status(422))]
     InvalidInput(String),
 
     /// ONNX Runtime refused to load or run the model.
@@ -63,6 +70,7 @@ pub enum Error {
 
     /// `onyx::model(..)` was called before a handle was installed with `onyx::install(..)`.
     #[error("no Onyx handle is installed: call `onyx::install(onyx)` at startup, or use `onyx.model(..)`")]
+    #[cfg_attr(feature = "laravel", status(500))]
     NotInstalled,
 
     /// A filesystem operation failed.

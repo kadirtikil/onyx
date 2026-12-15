@@ -4,6 +4,8 @@
 
 mod error;
 mod global;
+#[cfg(feature = "laravel")]
+pub mod laravel;
 pub mod manifest;
 pub mod name;
 mod onyx;

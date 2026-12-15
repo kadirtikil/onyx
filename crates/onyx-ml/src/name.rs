@@ -144,6 +144,26 @@ impl TryFrom<&str> for Version {
     }
 }
 
+macro_rules! string_serde {
+    ($type:ty) => {
+        impl serde::Serialize for $type {
+            fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+                serializer.serialize_str(self.as_str())
+            }
+        }
+
+        impl<'de> serde::Deserialize<'de> for $type {
+            fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+                let raw = String::deserialize(deserializer)?;
+                Self::new(raw).map_err(serde::de::Error::custom)
+            }
+        }
+    };
+}
+
+string_serde!(ModelName);
+string_serde!(Version);
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -175,5 +195,13 @@ mod tests {
         assert!(v("1.0.0") > v("1.0.0-rc.1"));
         assert!(v("0.0.1") > v("zzz"), "semver orders above free labels");
         assert!(v("2024-06-02") > v("2024-06-01"));
+    }
+
+    #[test]
+    fn serde_checks_on_the_way_in() {
+        let name: ModelName = serde_json::from_str("\"sentiment\"").unwrap();
+        assert_eq!(serde_json::to_string(&name).unwrap(), "\"sentiment\"");
+        assert!(serde_json::from_str::<ModelName>("\"../etc\"").is_err());
+        assert!(serde_json::from_str::<Version>("\"1/2\"").is_err());
     }
 }

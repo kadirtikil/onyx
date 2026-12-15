@@ -47,5 +47,12 @@ pub enum Error {
     },
 }
 
+impl Error {
+    pub(crate) fn io(context: &'static str, path: impl Into<PathBuf>) -> impl FnOnce(std::io::Error) -> Self {
+        let path = path.into();
+        move |source| Self::Io { context, path, source }
+    }
+}
+
 /// Onyx's result type.
 pub type Result<T, E = Error> = std::result::Result<T, E>;

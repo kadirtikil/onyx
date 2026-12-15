@@ -3,7 +3,9 @@
 //! The design is in the repository's `PLAN.md`.
 
 mod error;
+pub mod manifest;
 pub mod name;
 
 pub use error::{Error, Result};
+pub use manifest::{Manifest, Task};
 pub use name::{ModelName, Version};

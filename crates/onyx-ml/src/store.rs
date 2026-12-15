@@ -265,6 +265,11 @@ impl Import {
         self
     }
 
+    /// Where a file will be copied from, if it was added.
+    pub(crate) fn file_source(&self, name: &str) -> Option<&Path> {
+        self.files.get(name).map(PathBuf::as_path)
+    }
+
     /// The manifest as it stands, before files are hashed.
     pub fn manifest(&self) -> &Manifest {
         &self.manifest

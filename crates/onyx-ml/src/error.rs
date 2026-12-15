@@ -61,6 +61,10 @@ pub enum Error {
     #[error("{0}")]
     Runtime(String),
 
+    /// `onyx::model(..)` was called before a handle was installed with `onyx::install(..)`.
+    #[error("no Onyx handle is installed: call `onyx::install(onyx)` at startup, or use `onyx.model(..)`")]
+    NotInstalled,
+
     /// A filesystem operation failed.
     #[error("{context} {path}: {source}")]
     Io {

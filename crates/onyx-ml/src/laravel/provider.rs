@@ -21,6 +21,7 @@ impl ServiceProvider for OnyxServiceProvider {
 
     fn register(&self, app: &mut Registrar) {
         app.migrations().add(migrations());
+        app.discover(env!("CARGO_CRATE_NAME"));
         app.singleton(async |app| {
             let config = app.config();
             let onyx = config.section::<OnyxConfig>();

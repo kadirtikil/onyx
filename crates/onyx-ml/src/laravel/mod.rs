@@ -12,6 +12,7 @@
 //! From then on, any handler, job, listener or command can call `onyx::model("sentiment")`, or take
 //! `Inject<onyx::Onyx>`. Models live in `storage/models` unless `ONYX_PATH` says otherwise.
 
+mod commands;
 mod config;
 mod provider;
 mod registry;

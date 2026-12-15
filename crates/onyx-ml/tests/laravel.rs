@@ -159,3 +159,87 @@ async fn an_unknown_registry_stops_boot() {
     let error = app.boot().await.expect_err("booting should fail").to_string();
     assert!(error.contains("ONYX_REGISTRY"), "{error}");
 }
+
+#[laravel::test]
+async fn commands_import_activate_and_run_models() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = migrated(dir.path()).await;
+    let model = fixture("sentiment.onnx").display().to_string();
+    let tokenizer = fixture("tokenizer.json").display().to_string();
+
+    app.command("onyx:list")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("No models yet");
+    for (version, labels) in [("1.0.0", "negative,neutral,positive"), ("2.0.0", "neg,mid,pos")] {
+        app.command(&format!(
+            "onyx:import {model} --name sentiment --version {version} --task classify \
+             --tokenizer {tokenizer} --labels {labels}"
+        ))
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Imported `sentiment`");
+    }
+    app.command("onyx:list")
+        .await
+        .assert_successful()
+        .assert_output_contains("2.0.0");
+    app.command("onyx:predict sentiment great")
+        .await
+        .assert_successful()
+        .assert_output_contains("pos");
+
+    app.command("onyx:activate sentiment 1.0.0").await.assert_successful();
+    app.command("onyx:show sentiment")
+        .await
+        .assert_successful()
+        .assert_output_contains("1.0.0*");
+    app.command("onyx:predict sentiment great")
+        .await
+        .assert_successful()
+        .assert_output_contains("positive");
+    app.command("onyx:rollback sentiment")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("rolled back to 2.0.0");
+
+    app.command("onyx:verify").await.assert_successful();
+    app.command("onyx:disable sentiment").await.assert_successful();
+    app.command("onyx:predict sentiment great").await.assert_failed();
+    app.command("onyx:enable sentiment").await.assert_successful();
+    app.command("onyx:warm sentiment").await.assert_successful();
+}
+
+#[laravel::test]
+async fn verify_fails_on_a_tampered_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = migrated(dir.path()).await;
+    let onyx = app.resolve::<Onyx>().await;
+    onyx.import(sentiment("1.0.0", ["negative", "neutral", "positive"]))
+        .await
+        .unwrap();
+    let file = dir.path().join("models/sentiment/1.0.0/model.onnx");
+    std::fs::write(&file, b"not a model").unwrap();
+    app.command("onyx:verify sentiment").await.assert_exit_code(1);
+}
+
+#[laravel::test]
+async fn sync_registers_versions_copied_onto_disk() {
+    let dir = tempfile::tempdir().unwrap();
+    // Imported through the filesystem registry, so the database knows nothing about it.
+    let plain = Onyx::builder().store(dir.path().join("models")).build();
+    plain
+        .import(sentiment("1.0.0", ["negative", "neutral", "positive"]))
+        .await
+        .unwrap();
+
+    let app = migrated(dir.path()).await;
+    app.command("onyx:list")
+        .await
+        .assert_error_output_contains("No models yet");
+    app.command("onyx:sync")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Registered 1 version");
+    app.command("onyx:list").await.assert_output_contains("sentiment");
+}

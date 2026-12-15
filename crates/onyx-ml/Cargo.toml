@@ -1,0 +1,17 @@
+[package]
+name = "onyx-ml"
+description = "Run ONNX models in-process: a standard weights store, a model registry, and a session pool that is safe next to Tokio."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+# Not published until v0.1 is done.
+publish = false
+
+[lib]
+# Published as `onyx-ml` because `onyx` is taken on crates.io; code still reads `onyx::…`.
+name = "onyx"
+
+[lints]
+workspace = true

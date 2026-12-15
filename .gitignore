@@ -1,0 +1,4 @@
+/target
+# Model weights never land in git: they are pulled by sha256.
+/models/
+.DS_Store

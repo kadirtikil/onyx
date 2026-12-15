@@ -21,6 +21,10 @@ pub enum Error {
     #[error("model `{model}` has no version `{version}`")]
     VersionNotFound { model: String, version: String },
 
+    /// The version is already in the store. Versions never change: import a new version instead.
+    #[error("model `{model}` already has a version `{version}`; versions never change, import a new one")]
+    VersionExists { model: String, version: String },
+
     /// The model is registered but no version of it is active.
     #[error("model `{0}` has no active version")]
     NoActiveVersion(String),

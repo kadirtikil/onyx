@@ -14,6 +14,8 @@
 
 mod config;
 mod provider;
+mod registry;
 
 pub use self::config::OnyxConfig;
 pub use self::provider::OnyxServiceProvider;
+pub use self::registry::Database;

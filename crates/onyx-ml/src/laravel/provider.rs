@@ -4,9 +4,11 @@ use ::laravel::config::{Config, Env};
 use ::laravel::container::{Container, Registrar};
 use ::laravel::foundation::ServiceProvider;
 
-use super::OnyxConfig;
+use super::{Database, OnyxConfig};
 use crate::registry::Filesystem;
 use crate::{ModelName, Onyx, Store};
+
+::laravel::db::migrations!(fn migrations = "database/migrations");
 
 /// Registers the `Onyx` service and installs it behind `onyx::model(..)` at boot.
 #[derive(Debug, Clone, Copy, Default)]
@@ -18,9 +20,18 @@ impl ServiceProvider for OnyxServiceProvider {
     }
 
     fn register(&self, app: &mut Registrar) {
+        app.migrations().add(migrations());
         app.singleton(async |app| {
             let config = app.config();
-            build(config.section::<OnyxConfig>(), &config.app)
+            let onyx = config.section::<OnyxConfig>();
+            let registry = match onyx.registry.as_str() {
+                "database" => {
+                    let manager = app.resolve::<::laravel::db::DatabaseManager>().await?;
+                    Some(Database::new(manager.default_connection()?))
+                }
+                _ => None,
+            };
+            build(onyx, &config.app, registry)
         });
     }
 
@@ -43,7 +54,11 @@ impl ServiceProvider for OnyxServiceProvider {
 }
 
 /// Builds the handle the configuration describes.
-fn build(config: &OnyxConfig, app: &::laravel::config::app::App) -> ::laravel::Result<Onyx> {
+fn build(
+    config: &OnyxConfig,
+    app: &::laravel::config::app::App,
+    database: Option<Database>,
+) -> ::laravel::Result<Onyx> {
     let store = Store::new(config.store_path(app));
     let builder = Onyx::builder()
         .store(store.root())
@@ -51,6 +66,7 @@ fn build(config: &OnyxConfig, app: &::laravel::config::app::App) -> ::laravel::R
         .timeout(config.timeout())
         .refresh(config.refresh());
     let builder = match config.registry.as_str() {
+        "database" => builder.registry(database.expect("built above for `database`")),
         "filesystem" => builder.registry(Filesystem::new(store)),
         other => {
             return Err(::laravel::abort_with(

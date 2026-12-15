@@ -73,6 +73,10 @@ pub enum Error {
     #[cfg_attr(feature = "laravel", status(500))]
     NotInstalled,
 
+    /// The registry's backend (a database, for example) failed.
+    #[error("the model registry failed: {0}")]
+    Registry(String),
+
     /// A filesystem operation failed.
     #[error("{context} {path}: {source}")]
     Io {

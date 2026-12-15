@@ -2,13 +2,16 @@
 resolver = "3"
 members = ["crates/onyx-ml"]
 
-
 [workspace.package]
 version = "0.0.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
 repository = "https://github.com/kadirtikil/onyx"
+
+[workspace.dependencies]
+semver = "1"
+thiserror = "2"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

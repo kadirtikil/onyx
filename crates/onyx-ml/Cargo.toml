@@ -13,5 +13,9 @@ publish = false
 # Published as `onyx-ml` because `onyx` is taken on crates.io; code still reads `onyx::…`.
 name = "onyx"
 
+[dependencies]
+semver.workspace = true
+thiserror.workspace = true
+
 [lints]
 workspace = true

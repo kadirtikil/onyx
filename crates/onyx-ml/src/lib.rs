@@ -3,6 +3,7 @@
 //! The design is in the repository's `PLAN.md`.
 
 mod error;
+mod global;
 pub mod manifest;
 pub mod name;
 mod onyx;
@@ -12,6 +13,7 @@ pub mod runtime;
 pub mod store;
 
 pub use error::{Error, Result};
+pub use global::{install, installed, model, uninstall};
 pub use manifest::{Manifest, Task};
 pub use name::{ModelName, Version};
 pub use onyx::{Builder, ModelCall, Onyx, Prediction, Ranked};

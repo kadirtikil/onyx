@@ -6,12 +6,15 @@ committed.
 - sentiment.onnx: text classifier. input_ids, attention_mask (int64 [N, S]) -> last_hidden_state [N, S, 4] and
   logits [N, 3] (negative, neutral, positive), from a mean-pooled 4-dim word embedding. Pairs with tokenizer.json.
 - tabular.onnx: features (float [N, 4]) -> logits [N, 3] = features x W + b.
+- masked.onnx: x (float [N, 3]) and mask (bool [N, 3]) -> scores (float [N, 3]) = x where mask is true, else 0;
+  inverted (bool [N, 3]) = not mask; wide (double [N, 3]) = x as double, a type Onyx can't read, for testing that
+  unselected outputs are skipped.
 """
 
 import json
 import struct
 
-FLOAT, INT64 = 1, 7
+FLOAT, INT64, BOOL, DOUBLE = 1, 7, 9, 11
 
 
 def varint(n):
@@ -126,6 +129,22 @@ def tabular():
     return model("tabular", nodes, initializers, [value_info("features", FLOAT, ["batch", 4])], [value_info("logits", FLOAT, ["batch", 3])])
 
 
+def masked():
+    nodes = [
+        node("Cast", ["mask"], ["mask_float"], attribute_int("to", FLOAT)),
+        node("Mul", ["x", "mask_float"], ["scores"]),
+        node("Not", ["mask"], ["inverted"]),
+        node("Cast", ["x"], ["wide"], attribute_int("to", DOUBLE)),
+    ]
+    inputs = [value_info("x", FLOAT, ["batch", 3]), value_info("mask", BOOL, ["batch", 3])]
+    outputs = [
+        value_info("scores", FLOAT, ["batch", 3]),
+        value_info("inverted", BOOL, ["batch", 3]),
+        value_info("wide", DOUBLE, ["batch", 3]),
+    ]
+    return model("masked", nodes, [], inputs, outputs)
+
+
 TOKENIZER = {
     "version": "1.0",
     "truncation": None,
@@ -146,6 +165,8 @@ if __name__ == "__main__":
         f.write(sentiment())
     with open("tabular.onnx", "wb") as f:
         f.write(tabular())
+    with open("masked.onnx", "wb") as f:
+        f.write(masked())
     with open("tokenizer.json", "w") as f:
         json.dump(TOKENIZER, f, indent=2)
         f.write("\n")

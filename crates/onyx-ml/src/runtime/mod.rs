@@ -112,7 +112,17 @@ impl LoadedVersion {
 
     /// Runs `inputs` as one batch. `timeout` covers the queue wait and the run.
     pub async fn run(&self, inputs: Vec<Input>, timeout: Duration) -> Result<(Vec<Output>, Meta)> {
-        let ran = self.pool.run(inputs, timeout).await?;
+        self.run_selected(inputs, None, timeout).await
+    }
+
+    /// Runs `inputs` as one batch, fetching only the `selected` outputs of a `raw` model when given.
+    pub(crate) async fn run_selected(
+        &self,
+        inputs: Vec<Input>,
+        selected: Option<Vec<String>>,
+        timeout: Duration,
+    ) -> Result<(Vec<Output>, Meta)> {
+        let ran = self.pool.run_selected(inputs, selected, timeout).await?;
         let meta = Meta {
             model: self.manifest.name.clone(),
             version: self.manifest.version.clone(),

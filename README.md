@@ -6,13 +6,13 @@ Run ONNX models inside your Rust process through ONNX Runtime. Onyx gives model 
 let mood = onyx::model("sentiment").classify(&message.body).await?;
 ```
 
-> **Status: v0.1, early.** The store, both registries, the runtime, the model API and the Laravel Rust integration work and are tested. Pulling from Hugging Face or URLs, GPU providers and fakes for tests come next. The design is in [PLAN.md](https://github.com/kadirtikil/onyx/blob/main/PLAN.md).
+> **Status: v0.2, early.** The store, both registries, the runtime, the model API and the Laravel Rust integration work and are tested. Pulling from Hugging Face or URLs, GPU providers and fakes for tests come next. The design is in [PLAN.md](https://github.com/kadirtikil/onyx/blob/main/PLAN.md).
 
 ```toml
 [dependencies]
-onyx-ml = "0.1"                                       # code reads `onyx::…`
+onyx-ml = "0.2"                                       # code reads `onyx::…`
 # or, in a Laravel Rust app:
-onyx-ml = { version = "0.1", features = ["laravel"] }
+onyx-ml = { version = "0.2", features = ["laravel"] }
 ```
 
 ONNX Runtime's binaries are downloaded at build time for your platform.
@@ -48,6 +48,33 @@ onyx.rollback(&"sentiment".parse()?).await?;
 ```
 
 Try it: `cargo run -p onyx-ml --example classify -- "what a great day" "awful service"`.
+
+## Raw models
+
+A model imported with `Task::Raw` takes named tensors and returns named tensors, untouched. Tensors are `f32`, `i64`,
+`i32`, `u8` or `bool`. When a model has outputs you don't need, ask for the ones you do with `run_outputs`: ONNX
+Runtime skips the work only the others need, and Onyx never reads them, so an output of a type Onyx doesn't hold
+can't fail the call. `run` returns every output.
+
+```rust
+use onyx::Tensor;
+
+// GLiNER (onnx-community/gliner_multi_pii-v1): a bool span mask in, only `logits` out.
+let outputs = onyx::model("gliner-pii")
+    .run_outputs(
+        vec![
+            Tensor::i64("input_ids", [1, tokens], input_ids),
+            Tensor::i64("attention_mask", [1, tokens], attention_mask),
+            Tensor::i64("words_mask", [1, tokens], words_mask),
+            Tensor::i64("text_lengths", [1, 1], [words]),
+            Tensor::i64("span_idx", [1, words * 12, 2], span_idx),
+            Tensor::bool("span_mask", [1, words * 12], span_mask),
+        ],
+        &["logits"],
+    )
+    .await?;
+let logits = outputs[0].as_f32().unwrap();   // shape [1, words, 12, labels]
+```
 
 ## Onyx for Laravel Rust
 

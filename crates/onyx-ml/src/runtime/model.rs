@@ -354,6 +354,7 @@ impl Plan {
         }
     }
 
+    /// Runs one `raw` input: every output out, read by its element type.
     fn run_raw(session: &mut Session, input: &Input) -> Result<Output> {
         let Input::Tensors(tensors) = input else {
             return Err(Error::InvalidInput("a `raw` model takes named tensors".into()));
@@ -361,41 +362,68 @@ impl Plan {
         let mut feed = Vec::with_capacity(tensors.len());
         for given in tensors {
             let elements: usize = given.shape.iter().product();
+            if given.data.len() != elements {
+                return Err(Error::InvalidInput(format!(
+                    "tensor `{}` has shape {:?} but {} values",
+                    given.name,
+                    given.shape,
+                    given.data.len()
+                )));
+            }
+            let shape = given.shape.clone();
             let value = match &given.data {
-                TensorData::Float32(data) if data.len() == elements => tensor(given.shape.clone(), data.clone())?,
-                TensorData::Int64(data) if data.len() == elements => tensor(given.shape.clone(), data.clone())?,
-                _ => {
-                    return Err(Error::InvalidInput(format!(
-                        "tensor `{}` has shape {:?} but a different number of values",
-                        given.name, given.shape
-                    )));
-                }
+                TensorData::Float32(data) => tensor(shape, data.clone())?,
+                TensorData::Int64(data) => tensor(shape, data.clone())?,
+                TensorData::Int32(data) => tensor(shape, data.clone())?,
+                TensorData::Uint8(data) => tensor(shape, data.clone())?,
+                TensorData::Bool(data) => tensor(shape, data.clone())?,
             };
             feed.push((given.name.clone(), value));
         }
-        let outputs = session
-            .run(feed)
-            .map_err(|error| Error::Runtime(format!("ONNX Runtime failed: {error}")))?;
-        let mut tensors = Vec::with_capacity(outputs.len());
-        for (name, value) in outputs.iter() {
-            let to_shape = |shape: &[i64]| shape.iter().map(|d| usize::try_from(*d).unwrap_or(0)).collect();
-            let data = if let Ok((shape, values)) = value.try_extract_tensor::<f32>() {
-                (to_shape(shape), TensorData::Float32(values.to_vec()))
-            } else if let Ok((shape, values)) = value.try_extract_tensor::<i64>() {
-                (to_shape(shape), TensorData::Int64(values.to_vec()))
-            } else {
-                return Err(Error::Runtime(format!(
-                    "output `{name}` isn't a float32 or int64 tensor"
-                )));
-            };
-            tensors.push(Tensor {
-                name: name.to_owned(),
-                shape: data.0,
-                data: data.1,
-            });
-        }
+        let failed = |error: ort::Error| Error::Runtime(format!("ONNX Runtime failed: {error}"));
+        let outputs = session.run(feed).map_err(failed)?;
+        let tensors = outputs
+            .iter()
+            .map(|(name, value)| read_output(name, &value))
+            .collect::<Result<_>>()?;
         Ok(Output::Tensors(tensors))
     }
+}
+
+/// Copies one output out of ONNX Runtime, by its element type.
+fn read_output(name: &str, value: &DynValue) -> Result<Tensor> {
+    fn read<T: ort::value::PrimitiveTensorElementType + Clone>(
+        name: &str,
+        value: &DynValue,
+        wrap: fn(Vec<T>) -> TensorData,
+    ) -> Result<(Vec<usize>, TensorData)> {
+        let (shape, values) = value
+            .try_extract_tensor::<T>()
+            .map_err(|error| Error::Runtime(format!("couldn't read output `{name}`: {error}")))?;
+        let shape = shape.iter().map(|d| usize::try_from(*d).unwrap_or(0)).collect();
+        Ok((shape, wrap(values.to_vec())))
+    }
+    let (shape, data) = match value.dtype().tensor_type() {
+        Some(TensorElementType::Float32) => read(name, value, TensorData::Float32)?,
+        Some(TensorElementType::Int64) => read(name, value, TensorData::Int64)?,
+        Some(TensorElementType::Int32) => read(name, value, TensorData::Int32)?,
+        Some(TensorElementType::Uint8) => read(name, value, TensorData::Uint8)?,
+        Some(TensorElementType::Bool) => read(name, value, TensorData::Bool)?,
+        Some(other) => {
+            return Err(Error::Runtime(format!(
+                "output `{name}` is {}, which Onyx can't read",
+                element_name(other)
+            )));
+        }
+        None => {
+            return Err(Error::Runtime(format!("output `{name}` isn't a tensor")));
+        }
+    };
+    Ok(Tensor {
+        name: name.to_owned(),
+        shape,
+        data,
+    })
 }
 
 /// The model file of a version directory.

@@ -52,29 +52,44 @@ pub struct Tensor {
 }
 
 impl Tensor {
-    /// A float tensor. Fails later, at run time, if `data` doesn't fill `shape`.
-    pub fn f32(name: impl Into<String>, shape: impl Into<Vec<usize>>, data: impl Into<Vec<f32>>) -> Self {
+    fn new(name: impl Into<String>, shape: impl Into<Vec<usize>>, data: TensorData) -> Self {
         Self {
             name: name.into(),
             shape: shape.into(),
-            data: TensorData::Float32(data.into()),
+            data,
         }
+    }
+
+    /// A float tensor. Fails later, at run time, if `data` doesn't fill `shape`.
+    pub fn f32(name: impl Into<String>, shape: impl Into<Vec<usize>>, data: impl Into<Vec<f32>>) -> Self {
+        Self::new(name, shape, TensorData::Float32(data.into()))
     }
 
     /// An int64 tensor. Fails later, at run time, if `data` doesn't fill `shape`.
     pub fn i64(name: impl Into<String>, shape: impl Into<Vec<usize>>, data: impl Into<Vec<i64>>) -> Self {
-        Self {
-            name: name.into(),
-            shape: shape.into(),
-            data: TensorData::Int64(data.into()),
-        }
+        Self::new(name, shape, TensorData::Int64(data.into()))
+    }
+
+    /// An int32 tensor. Fails later, at run time, if `data` doesn't fill `shape`.
+    pub fn i32(name: impl Into<String>, shape: impl Into<Vec<usize>>, data: impl Into<Vec<i32>>) -> Self {
+        Self::new(name, shape, TensorData::Int32(data.into()))
+    }
+
+    /// A uint8 tensor. Fails later, at run time, if `data` doesn't fill `shape`.
+    pub fn u8(name: impl Into<String>, shape: impl Into<Vec<usize>>, data: impl Into<Vec<u8>>) -> Self {
+        Self::new(name, shape, TensorData::Uint8(data.into()))
+    }
+
+    /// A bool tensor, such as a mask. Fails later, at run time, if `data` doesn't fill `shape`.
+    pub fn bool(name: impl Into<String>, shape: impl Into<Vec<usize>>, data: impl Into<Vec<bool>>) -> Self {
+        Self::new(name, shape, TensorData::Bool(data.into()))
     }
 
     /// The values, if this is a float tensor.
     pub fn as_f32(&self) -> Option<&[f32]> {
         match &self.data {
             TensorData::Float32(values) => Some(values),
-            TensorData::Int64(_) => None,
+            _ => None,
         }
     }
 
@@ -82,7 +97,31 @@ impl Tensor {
     pub fn as_i64(&self) -> Option<&[i64]> {
         match &self.data {
             TensorData::Int64(values) => Some(values),
-            TensorData::Float32(_) => None,
+            _ => None,
+        }
+    }
+
+    /// The values, if this is an int32 tensor.
+    pub fn as_i32(&self) -> Option<&[i32]> {
+        match &self.data {
+            TensorData::Int32(values) => Some(values),
+            _ => None,
+        }
+    }
+
+    /// The values, if this is a uint8 tensor.
+    pub fn as_u8(&self) -> Option<&[u8]> {
+        match &self.data {
+            TensorData::Uint8(values) => Some(values),
+            _ => None,
+        }
+    }
+
+    /// The values, if this is a bool tensor.
+    pub fn as_bool(&self) -> Option<&[bool]> {
+        match &self.data {
+            TensorData::Bool(values) => Some(values),
+            _ => None,
         }
     }
 }
@@ -93,6 +132,22 @@ impl Tensor {
 pub enum TensorData {
     Float32(Vec<f32>),
     Int64(Vec<i64>),
+    Int32(Vec<i32>),
+    Uint8(Vec<u8>),
+    Bool(Vec<bool>),
+}
+
+impl TensorData {
+    /// How many elements there are.
+    pub(crate) fn len(&self) -> usize {
+        match self {
+            Self::Float32(values) => values.len(),
+            Self::Int64(values) => values.len(),
+            Self::Int32(values) => values.len(),
+            Self::Uint8(values) => values.len(),
+            Self::Bool(values) => values.len(),
+        }
+    }
 }
 
 /// What a model produced for one input.

@@ -310,6 +310,9 @@ pub async fn predict(
                 let data = match &tensor.data {
                     TensorData::Float32(values) => preview(values),
                     TensorData::Int64(values) => format!("{values:?}"),
+                    TensorData::Int32(values) => format!("{values:?}"),
+                    TensorData::Uint8(values) => format!("{values:?}"),
+                    TensorData::Bool(values) => format!("{values:?}"),
                 };
                 console.line(format!("{} {:?}: {data}", tensor.name, tensor.shape));
             }

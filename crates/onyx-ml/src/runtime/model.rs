@@ -13,7 +13,7 @@
 use std::fmt;
 use std::path::Path;
 
-use ort::session::Session;
+use ort::session::{OutputSelector, RunOptions, Session};
 use ort::value::{DynValue, Tensor as OrtTensor, TensorElementType, ValueType};
 use tokenizers::{Tokenizer, TruncationParams};
 
@@ -222,12 +222,32 @@ impl Plan {
     }
 
     /// Runs `inputs` as one batch. Any invalid input fails the whole call.
+    #[cfg(test)]
     pub(crate) fn run(&self, session: &mut Session, inputs: &[Input]) -> Result<Vec<Output>> {
+        self.run_selected(session, inputs, None)
+    }
+
+    /// Runs `inputs` as one batch. `selected` names the outputs to fetch, for `raw` models; `None` fetches every
+    /// output. Any invalid input fails the whole call.
+    pub(crate) fn run_selected(
+        &self,
+        session: &mut Session,
+        inputs: &[Input],
+        selected: Option<&[String]>,
+    ) -> Result<Vec<Output>> {
         if inputs.is_empty() {
             return Ok(Vec::new());
         }
         if let Kind::Raw = self.kind {
-            return inputs.iter().map(|input| Self::run_raw(session, input)).collect();
+            return inputs
+                .iter()
+                .map(|input| Self::run_raw(session, input, selected))
+                .collect();
+        }
+        if selected.is_some() {
+            return Err(Error::InvalidInput(
+                "only `raw` models take a list of outputs to fetch".into(),
+            ));
         }
         let feed = self.feed(inputs)?;
         let (rows, sequence, mask) = (feed.rows, feed.sequence, feed.mask);
@@ -354,8 +374,9 @@ impl Plan {
         }
     }
 
-    /// Runs one `raw` input: every output out, read by its element type.
-    fn run_raw(session: &mut Session, input: &Input) -> Result<Output> {
+    /// Runs one `raw` input. With `selected`, only those outputs are fetched, in that order; the others are never
+    /// computed past what the selected ones need, and never read.
+    fn run_raw(session: &mut Session, input: &Input, selected: Option<&[String]>) -> Result<Output> {
         let Input::Tensors(tensors) = input else {
             return Err(Error::InvalidInput("a `raw` model takes named tensors".into()));
         };
@@ -381,12 +402,40 @@ impl Plan {
             feed.push((given.name.clone(), value));
         }
         let failed = |error: ort::Error| Error::Runtime(format!("ONNX Runtime failed: {error}"));
-        let outputs = session.run(feed).map_err(failed)?;
-        let tensors = outputs
-            .iter()
-            .map(|(name, value)| read_output(name, &value))
-            .collect::<Result<_>>()?;
-        Ok(Output::Tensors(tensors))
+        match selected {
+            None => {
+                let outputs = session.run(feed).map_err(failed)?;
+                let tensors = outputs
+                    .iter()
+                    .map(|(name, value)| read_output(name, &value))
+                    .collect::<Result<_>>()?;
+                Ok(Output::Tensors(tensors))
+            }
+            Some(selected) => {
+                let known: Vec<&str> = session.outputs().iter().map(|output| output.name()).collect();
+                if let Some(unknown) = selected.iter().find(|name| !known.contains(&name.as_str())) {
+                    return Err(Error::InvalidInput(format!(
+                        "the model has no output `{unknown}`; it has {}",
+                        known.join(", ")
+                    )));
+                }
+                let selector = selected.iter().fold(OutputSelector::no_default(), |selector, name| {
+                    selector.with(name.as_str())
+                });
+                let options = RunOptions::new().map_err(failed)?.with_outputs(selector);
+                let outputs = session.run_with_options(feed, &options).map_err(failed)?;
+                let tensors = selected
+                    .iter()
+                    .map(|name| {
+                        let value = outputs
+                            .get(name.as_str())
+                            .ok_or_else(|| Error::Runtime(format!("ONNX Runtime didn't return output `{name}`")))?;
+                        read_output(name, value)
+                    })
+                    .collect::<Result<_>>()?;
+                Ok(Output::Tensors(tensors))
+            }
+        }
     }
 }
 
@@ -411,12 +460,14 @@ fn read_output(name: &str, value: &DynValue) -> Result<Tensor> {
         Some(TensorElementType::Bool) => read(name, value, TensorData::Bool)?,
         Some(other) => {
             return Err(Error::Runtime(format!(
-                "output `{name}` is {}, which Onyx can't read",
+                "output `{name}` is {}, which Onyx can't read; select the outputs you need with `run_outputs`",
                 element_name(other)
             )));
         }
         None => {
-            return Err(Error::Runtime(format!("output `{name}` isn't a tensor")));
+            return Err(Error::Runtime(format!(
+                "output `{name}` isn't a tensor; select the outputs you need with `run_outputs`"
+            )));
         }
     };
     Ok(Tensor {

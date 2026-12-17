@@ -282,7 +282,13 @@ impl Onyx {
         Ok(Arc::clone(loaded))
     }
 
-    async fn run(&self, call: &ModelCall, task: Option<Task>, inputs: Vec<Input>) -> Result<(Vec<Output>, Meta)> {
+    async fn run(
+        &self,
+        call: &ModelCall,
+        task: Option<Task>,
+        inputs: Vec<Input>,
+        selected: Option<Vec<String>>,
+    ) -> Result<(Vec<Output>, Meta)> {
         let name = ModelName::new(call.name.as_str())?;
         let pinned = call.version.as_deref().map(Version::new).transpose()?;
         let version = self.resolve(&name, pinned.as_ref()).await?;
@@ -295,7 +301,9 @@ impl Onyx {
                 "model `{name}` is a {actual:?} model, not {expected:?}"
             )));
         }
-        model.run(inputs, call.timeout.unwrap_or(self.inner.timeout)).await
+        model
+            .run_selected(inputs, selected, call.timeout.unwrap_or(self.inner.timeout))
+            .await
     }
 }
 
@@ -443,6 +451,32 @@ impl ModelCall {
         Ok(first(many))
     }
 
+    /// Runs a `raw` model and fetches only the named outputs, in the order given. ONNX Runtime skips the work only
+    /// the other outputs need, and they are never read, so an output of a type Onyx can't hold doesn't fail the call.
+    ///
+    /// ```no_run
+    /// # async fn run() -> onyx::Result<()> {
+    /// use onyx::Tensor;
+    ///
+    /// let outputs = onyx::model("detector")
+    ///     .run_outputs(vec![Tensor::bool("mask", [1, 3], [true, false, true])], &["logits"])
+    ///     .await?;
+    /// let logits = outputs[0].as_f32();
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn run_outputs(self, tensors: Vec<Tensor>, outputs: &[&str]) -> Result<Prediction<Vec<Tensor>>> {
+        let selected = outputs.iter().map(|name| (*name).to_owned()).collect();
+        let onyx = self.onyx.clone().ok_or(Error::NotInstalled)?;
+        let (outputs, meta) = onyx
+            .run(&self, Some(Task::Raw), vec![Input::Tensors(tensors)], Some(selected))
+            .await?;
+        match outputs.into_iter().next() {
+            Some(Output::Tensors(value)) => Ok(Prediction { value, meta }),
+            _ => Err(Error::Runtime("the model returned an unexpected output".into())),
+        }
+    }
+
     async fn task<T>(
         self,
         task: Task,
@@ -459,7 +493,7 @@ impl ModelCall {
         pick: impl Fn(Output) -> Option<T>,
     ) -> Result<Prediction<Vec<T>>> {
         let onyx = self.onyx.clone().ok_or(Error::NotInstalled)?;
-        let (outputs, meta) = onyx.run(&self, task, inputs).await?;
+        let (outputs, meta) = onyx.run(&self, task, inputs, None).await?;
         let value = outputs
             .into_iter()
             .map(|output| pick(output).ok_or_else(|| Error::Runtime("the model returned an unexpected output".into())))

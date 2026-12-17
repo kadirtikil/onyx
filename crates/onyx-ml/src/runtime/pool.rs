@@ -29,6 +29,8 @@ use crate::{Error, Input, Output, Result};
 
 struct Job {
     inputs: Vec<Input>,
+    /// The outputs to fetch, for `raw` models; `None` fetches every output.
+    selected: Option<Vec<String>>,
     enqueued: Instant,
     deadline: Instant,
     reply: oneshot::Sender<Result<Ran>>,
@@ -80,11 +82,23 @@ impl Pool {
     }
 
     /// Runs `inputs` as one batch on the next free session.
+    #[cfg(test)]
     pub(crate) async fn run(&self, inputs: Vec<Input>, timeout: Duration) -> Result<Ran> {
+        self.run_selected(inputs, None, timeout).await
+    }
+
+    /// Runs `inputs` as one batch on the next free session, fetching only the `selected` outputs when given.
+    pub(crate) async fn run_selected(
+        &self,
+        inputs: Vec<Input>,
+        selected: Option<Vec<String>>,
+        timeout: Duration,
+    ) -> Result<Ran> {
         let (reply, response) = oneshot::channel();
         let now = Instant::now();
         let job = Job {
             inputs,
+            selected,
             enqueued: now,
             deadline: now + timeout,
             reply,
@@ -122,13 +136,15 @@ fn work(plan: &Plan, mut session: Session, receiver: &Mutex<Receiver<Job>>) {
         if started >= job.deadline || job.reply.is_closed() {
             continue;
         }
-        let result = catch_unwind(AssertUnwindSafe(|| plan.run(&mut session, &job.inputs)))
-            .unwrap_or_else(|_| Err(Error::Runtime("the model run panicked".into())))
-            .map(|outputs| Ran {
-                outputs,
-                queued: started - job.enqueued,
-                duration: started.elapsed(),
-            });
+        let result = catch_unwind(AssertUnwindSafe(|| {
+            plan.run_selected(&mut session, &job.inputs, job.selected.as_deref())
+        }))
+        .unwrap_or_else(|_| Err(Error::Runtime("the model run panicked".into())))
+        .map(|outputs| Ran {
+            outputs,
+            queued: started - job.enqueued,
+            duration: started.elapsed(),
+        });
         let _ = job.reply.send(result);
     }
 }

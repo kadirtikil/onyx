@@ -13,6 +13,7 @@
 use std::fmt;
 use std::path::Path;
 
+use ort::session::builder::GraphOptimizationLevel;
 use ort::session::{OutputSelector, RunOptions, Session};
 use ort::value::{DynValue, Tensor as OrtTensor, TensorElementType, ValueType};
 use tokenizers::{Tokenizer, TruncationParams};
@@ -23,12 +24,15 @@ use crate::manifest::{IoSchema, MODEL_FILE, Pooling, TOKENIZER_FILE, TensorInfo,
 use crate::prediction::{Tensor, TensorData};
 use crate::{Error, Input, Manifest, Output, Result, Task};
 
-/// Opens a session on a model file.
+/// Opens a session on a model file, on the CPU, with every graph optimization ONNX Runtime has. Dynamically quantized
+/// int8 models depend on the extended fusions: without them they return wrong numbers.
 pub(crate) fn open_session(path: &Path, settings: &SessionSettings) -> Result<Session> {
-    let environment = super::environment()?;
+    let environment = super::environment(None)?;
     let failed = |error: &dyn fmt::Display| Error::Runtime(format!("couldn't set up a session: {error}"));
     let mut builder = Session::builder(&environment).map_err(|error| failed(&error))?;
     builder = builder
+        .with_optimization_level(GraphOptimizationLevel::All)
+        .map_err(|error| failed(&error))?
         .with_intra_threads(settings.threads.max(1))
         .map_err(|error| failed(&error))?
         .with_inter_threads(1)

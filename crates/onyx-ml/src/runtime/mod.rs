@@ -1,19 +1,22 @@
 //! The runtime: ONNX Runtime sessions, and how calls reach them (PLAN §5).
 
+mod library;
 pub(crate) mod model;
 pub(crate) mod pool;
 pub(crate) mod processing;
 
 use std::path::Path;
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use ort::environment::Environment;
-
+pub(crate) use self::library::environment;
+pub use self::library::{
+    ONNX_RUNTIME_VERSION, RUNTIME_PATH_ENV, install_runtime, install_runtime_into, library_path, runtime_dir,
+};
 use self::model::{Plan, describe, model_path, open_session};
 use self::pool::Pool;
 use crate::manifest::IoSchema;
-use crate::{Error, Input, Manifest, Meta, ModelName, Output, Result, Store, Version};
+use crate::{Input, Manifest, Meta, ModelName, Output, Result, Store, Version};
 
 /// The directory under the store root that holds ONNX Runtime itself: `{store}/runtime/{version}/`. No model can take
 /// this name.
@@ -91,6 +94,7 @@ impl LoadedVersion {
         } else {
             store.manifest(name, version)?
         };
+        environment(Some(store))?;
         let dir = store.version_dir(name, version);
         let path = model_path(&dir);
         let sessions = (0..settings.pool.max(1))
@@ -139,6 +143,8 @@ impl LoadedVersion {
 }
 
 /// Opens a model file and reports its inputs and outputs, for the manifest. Blocks.
+///
+/// Loads ONNX Runtime from `ONYX_RUNTIME_PATH` or the default store if no session has yet.
 pub fn inspect(path: &Path) -> Result<IoSchema> {
     let settings = SessionSettings {
         threads: 1,
@@ -147,28 +153,13 @@ pub fn inspect(path: &Path) -> Result<IoSchema> {
     Ok(describe(&open_session(path, &settings)?))
 }
 
-/// ONNX Runtime allows one environment per process: it is created on first use and kept.
-static ENVIRONMENT: OnceLock<std::result::Result<Environment, String>> = OnceLock::new();
-
-pub(crate) fn environment() -> Result<Environment> {
-    ENVIRONMENT
-        .get_or_init(|| {
-            ort::init()
-                .with_name("onyx")
-                .build()
-                .map_err(|error| format!("couldn't start ONNX Runtime: {error}"))
-        })
-        .clone()
-        .map_err(Error::Runtime)
-}
-
 #[cfg(test)]
 mod tests {
     use std::path::PathBuf;
 
     use super::*;
-    use crate::Task;
     use crate::store::Import;
+    use crate::{Error, Task};
 
     fn fixture(name: &str) -> PathBuf {
         PathBuf::from(env!("CARGO_MANIFEST_DIR"))

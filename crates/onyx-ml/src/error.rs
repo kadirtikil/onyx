@@ -68,6 +68,10 @@ pub enum Error {
     #[error("{0}")]
     Runtime(String),
 
+    /// The ONNX Runtime library isn't where Onyx looks for it.
+    #[error("ONNX Runtime {version} isn't installed: there is no library at {path}; {hint}", version = crate::runtime::ONNX_RUNTIME_VERSION, path = path.display())]
+    RuntimeNotInstalled { path: PathBuf, hint: String },
+
     /// `onyx::model(..)` was called before a handle was installed with `onyx::install(..)`.
     #[error("no Onyx handle is installed: call `onyx::install(onyx)` at startup, or use `onyx.model(..)`")]
     #[cfg_attr(feature = "laravel", status(500))]

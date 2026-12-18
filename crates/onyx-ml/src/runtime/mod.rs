@@ -15,6 +15,10 @@ use self::pool::Pool;
 use crate::manifest::IoSchema;
 use crate::{Error, Input, Manifest, Meta, ModelName, Output, Result, Store, Version};
 
+/// The directory under the store root that holds ONNX Runtime itself: `{store}/runtime/{version}/`. No model can take
+/// this name.
+pub const STORE_DIR: &str = "runtime";
+
 /// How sessions are built.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SessionSettings {

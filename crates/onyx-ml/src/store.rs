@@ -4,6 +4,7 @@
 //! models/                      the store root (`storage/models` in Laravel apps)
 //! ├── .gitignore               written on first import: weights never land in git
 //! ├── .tmp/                    imports are staged here, then renamed into place
+//! ├── runtime/1.31.0/          ONNX Runtime itself, installed by `onyx::runtime::install_runtime`
 //! └── sentiment/               a model
 //!     └── 1.0.0/               a version: immutable once it exists
 //!         ├── onyx.json        manifest

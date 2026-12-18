@@ -211,6 +211,25 @@ async fn commands_import_activate_and_run_models() {
 }
 
 #[laravel::test]
+async fn runtime_installs_onnx_runtime_into_the_store() {
+    let dir = tempfile::tempdir().unwrap();
+    let app = migrated(dir.path()).await;
+    // The workspace's copy (ONYX_RUNTIME_PATH), placed in the store: the command checks it and keeps it, offline.
+    let onyx = app.resolve::<Onyx>().await;
+    let workspace = onyx::runtime::library_path(onyx.store()).unwrap();
+    let store = onyx::runtime::runtime_dir(onyx.store());
+    std::fs::create_dir_all(&store).unwrap();
+    std::fs::copy(&workspace, store.join(workspace.file_name().unwrap())).unwrap();
+
+    app.command("onyx:runtime")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("ONNX Runtime 1.31.0 is installed")
+        .assert_error_output_contains(&dir.path().join("models/runtime/1.31.0").display().to_string())
+        .assert_error_output_contains("ONYX_RUNTIME_PATH is set");
+}
+
+#[laravel::test]
 async fn verify_fails_on_a_tampered_file() {
     let dir = tempfile::tempdir().unwrap();
     let app = migrated(dir.path()).await;

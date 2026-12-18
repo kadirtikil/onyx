@@ -251,6 +251,28 @@ pub async fn verify(
     Ok(u8::from(failed > 0))
 }
 
+/// Download Microsoft's ONNX Runtime 1.31.0 into the store, checked against its pinned sha256.
+#[command("onyx:runtime")]
+pub async fn runtime(console: &mut Console, onyx: Inject<Onyx>) -> ::laravel::Result<()> {
+    let store = onyx.store().clone();
+    let library = tokio::task::spawn_blocking(move || crate::runtime::install_runtime(&store))
+        .await
+        .map_err(|error| Error::Runtime(format!("the install stopped: {error}")))??;
+    console.success(format!(
+        "ONNX Runtime {} is installed: {}",
+        crate::runtime::ONNX_RUNTIME_VERSION,
+        library.display()
+    ));
+    if let Some(path) = std::env::var_os(crate::runtime::RUNTIME_PATH_ENV).filter(|path| !path.is_empty()) {
+        console.warn(format!(
+            "{} is set, so Onyx loads {} instead.",
+            crate::runtime::RUNTIME_PATH_ENV,
+            PathBuf::from(path).display()
+        ));
+    }
+    Ok(())
+}
+
 /// Load a model's active version now, so the first call doesn't pay for it.
 #[command("onyx:warm")]
 pub async fn warm(

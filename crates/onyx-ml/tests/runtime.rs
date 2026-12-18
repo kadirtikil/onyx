@@ -16,10 +16,14 @@ fn fixture(name: &str) -> PathBuf {
 }
 
 fn sentiment(version: &str) -> Import {
-    Import::new(ModelName::new("sentiment").unwrap(), Version::new(version).unwrap(), Task::Classify)
-        .model(fixture("sentiment.onnx"))
-        .tokenizer(fixture("tokenizer.json"))
-        .labels(["negative", "neutral", "positive"])
+    Import::new(
+        ModelName::new("sentiment").unwrap(),
+        Version::new(version).unwrap(),
+        Task::Classify,
+    )
+    .model(fixture("sentiment.onnx"))
+    .tokenizer(fixture("tokenizer.json"))
+    .labels(["negative", "neutral", "positive"])
 }
 
 #[test]
@@ -29,7 +33,12 @@ fn finds_the_runtime_in_the_store() {
         let library = onyx::runtime::library_path(&onyx::Store::new(dir.path())).unwrap();
         assert!(library.is_file(), "install the runtime first: {}", library.display());
         let output = Command::new(std::env::current_exe().unwrap())
-            .args(["--exact", "finds_the_runtime_in_the_store", "--nocapture", "--test-threads=1"])
+            .args([
+                "--exact",
+                "finds_the_runtime_in_the_store",
+                "--nocapture",
+                "--test-threads=1",
+            ])
             .env_remove(onyx::runtime::RUNTIME_PATH_ENV)
             .env(CHILD, &library)
             .output()
@@ -75,5 +84,12 @@ async fn in_the_child(library: &Path) {
     let verdict = onyx.model("sentiment").classify("awful").await.unwrap();
     assert_eq!(verdict.label, "negative");
     assert_eq!(onyx::runtime::install_runtime(onyx.store()).unwrap(), installed);
-    assert!(!onyx.store().models().unwrap().iter().any(|name| name.as_str() == "runtime"));
+    assert!(
+        !onyx
+            .store()
+            .models()
+            .unwrap()
+            .iter()
+            .any(|name| name.as_str() == "runtime")
+    );
 }

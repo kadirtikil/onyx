@@ -13,7 +13,7 @@
 use std::fmt;
 use std::path::Path;
 
-use ort::session::builder::GraphOptimizationLevel;
+use ort::session::builder::{AutoDevicePolicy, GraphOptimizationLevel};
 use ort::session::{OutputSelector, RunOptions, Session};
 use ort::value::{DynValue, Tensor as OrtTensor, TensorElementType, ValueType};
 use tokenizers::{Tokenizer, TruncationParams};
@@ -31,6 +31,8 @@ pub(crate) fn open_session(path: &Path, settings: &SessionSettings) -> Result<Se
     let failed = |error: &dyn fmt::Display| Error::Runtime(format!("couldn't set up a session: {error}"));
     let mut builder = Session::builder(&environment).map_err(|error| failed(&error))?;
     builder = builder
+        .with_auto_device(AutoDevicePolicy::PreferCPU)
+        .map_err(|error| failed(&error))?
         .with_optimization_level(GraphOptimizationLevel::All)
         .map_err(|error| failed(&error))?
         .with_intra_threads(settings.threads.max(1))

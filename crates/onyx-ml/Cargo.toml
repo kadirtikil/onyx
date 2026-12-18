@@ -20,16 +20,19 @@ name = "onyx"
 laravel = ["dep:laravel-rust"]
 
 [dependencies]
+flate2.workspace = true
 laravel-rust = { workspace = true, optional = true, features = ["database"] }
 ort.workspace = true
 semver.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
+tar.workspace = true
 thiserror.workspace = true
 tokenizers.workspace = true
 tokio.workspace = true
 tracing.workspace = true
+ureq.workspace = true
 
 [dev-dependencies]
 laravel-rust = { workspace = true, features = ["database-sqlite"] }

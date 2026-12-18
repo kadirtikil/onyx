@@ -176,6 +176,7 @@ impl Onyx {
         let manifest = blocking(move || {
             let import = match import.model_source() {
                 Some(model) => {
+                    crate::runtime::environment(Some(&store))?;
                     let io = inspect(model)?;
                     import.io(io)
                 }

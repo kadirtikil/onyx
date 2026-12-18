@@ -9,7 +9,8 @@ use std::str::FromStr;
 
 use crate::Error;
 
-/// A model's name: `[a-z0-9][a-z0-9_-]{0,63}`, for example `sentiment` or `minilm-l6`.
+/// A model's name: `[a-z0-9][a-z0-9_-]{0,63}`, for example `sentiment` or `minilm-l6`. `runtime` is taken: the store
+/// keeps ONNX Runtime itself in that directory.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ModelName(String);
 
@@ -17,9 +18,18 @@ impl ModelName {
     /// The longest allowed name.
     pub const MAX_LEN: usize = 64;
 
+    /// Names the store uses for itself.
+    pub const RESERVED: [&'static str; 1] = [crate::runtime::STORE_DIR];
+
     /// Checks `name` and wraps it.
     pub fn new(name: impl Into<String>) -> Result<Self, Error> {
         let name = name.into();
+        if Self::RESERVED.contains(&name.as_str()) {
+            return Err(Error::InvalidName {
+                name,
+                rule: "`runtime` is reserved: the store keeps ONNX Runtime in that directory",
+            });
+        }
         let mut chars = name.chars();
         let valid_first = chars
             .next()
@@ -173,7 +183,18 @@ mod tests {
         for good in ["sentiment", "minilm-l6", "a", "0", "bge_small", &"a".repeat(64)] {
             assert!(ModelName::new(good).is_ok(), "{good} should be valid");
         }
-        for bad in ["", "Sentiment", "-a", "_a", "a/b", "..", "a.b", "a b", &"a".repeat(65)] {
+        for bad in [
+            "",
+            "Sentiment",
+            "-a",
+            "_a",
+            "a/b",
+            "..",
+            "a.b",
+            "a b",
+            &"a".repeat(65),
+            "runtime",
+        ] {
             assert!(ModelName::new(bad).is_err(), "{bad} should be invalid");
         }
     }

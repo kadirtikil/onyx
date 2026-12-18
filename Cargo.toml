@@ -3,29 +3,33 @@ resolver = "3"
 members = ["crates/onyx-ml"]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
 repository = "https://github.com/kadirtikil/onyx"
 
 [workspace.dependencies]
-# ONNX Runtime 1.31. Pinned exactly while 2.0 is a release candidate. `download-binaries` fetches pyke's prebuilt
-# ONNX Runtime at build time and `copy-dylibs` puts it next to the binary; `ndarray` is left out, tensors are built
-# from plain vectors.
+# Downloads Microsoft's ONNX Runtime release (`onyx::runtime::install_runtime`).
+flate2 = "1"
 # Laravel Rust is in beta: pinned exactly, bumped only after the test suite passes on the new version.
 laravel-rust = { version = "=0.3.0", default-features = false }
-ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "tracing", "download-binaries", "tls-native", "copy-dylibs", "api-31"] }
+# ONNX Runtime 1.31. Pinned exactly while 2.0 is a release candidate. `load-dynamic`: nothing is linked or downloaded
+# at build time; Onyx loads Microsoft's official library at run time (see `runtime/library.rs` for why not pyke's
+# builds). `ndarray` is left out, tensors are built from plain vectors.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "tracing", "load-dynamic", "api-31"] }
 semver = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sha2 = "0.11"
+tar = { version = "0.4", default-features = false }
 tempfile = "3"
 thiserror = "2"
 # Pure Rust: no Oniguruma or C++ suffix arrays to build.
 tokenizers = { version = "0.23", default-features = false, features = ["fancy-regex"] }
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "sync", "time"] }
 tracing = "0.1"
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

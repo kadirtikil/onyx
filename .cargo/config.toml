@@ -1,0 +1,4 @@
+# Tests and examples in this workspace load ONNX Runtime from target/onnxruntime. Install it once with
+# `cargo run -p onyx-ml --example install-runtime`. A value set in the shell wins over this one.
+[env]
+ONYX_RUNTIME_PATH = { value = "target/onnxruntime", relative = true }

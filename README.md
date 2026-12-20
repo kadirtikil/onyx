@@ -6,13 +6,13 @@ Run ONNX models inside your Rust process through ONNX Runtime. Onyx gives model 
 let mood = onyx::model("sentiment").classify(&message.body).await?;
 ```
 
-> **Status: v0.3, early.** The store, both registries, the runtime, the model API and the Laravel Rust integration work and are tested. Pulling from Hugging Face or URLs, GPU providers and fakes for tests come next. The design is in [PLAN.md](https://github.com/kadirtikil/onyx/blob/main/PLAN.md).
+> **Status: v0.4, early.** The store, both registries, the runtime, the model API and the Laravel Rust integration work and are tested. Pulling from Hugging Face or URLs, GPU providers and fakes for tests come next. The design is in [PLAN.md](https://github.com/kadirtikil/onyx/blob/main/PLAN.md).
 
 ```toml
 [dependencies]
-onyx-ml = "0.3"                                       # code reads `onyx::…`
+onyx-ml = "0.4"                                       # code reads `onyx::…`
 # or, in a Laravel Rust app:
-onyx-ml = { version = "0.3", features = ["laravel"] }
+onyx-ml = { version = "0.4", features = ["laravel"] }
 ```
 
 Onyx runs on Microsoft's official ONNX Runtime 1.31.0, which it loads at run time. Install it once per machine or

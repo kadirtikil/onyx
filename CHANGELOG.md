@@ -3,6 +3,13 @@
 All notable changes to `onyx-ml`. Versions follow [semver](https://semver.org); while the major version is 0, a minor
 version may change the API.
 
+## 0.5.0 (2026-12-24)
+
+### Changed
+
+- **The `laravel` feature uses laravel-rust 0.5.** The requirement is `^0.5`. Onyx's API is unchanged. **Upgrading:
+  move your app to laravel-rust 0.5 together with onyx-ml 0.5**, since one build can't mix laravel-rust 0.4 and 0.5.
+
 ## 0.4.0 (2026-12-20)
 
 ### Changed

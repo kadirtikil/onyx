@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/onyx-ml"]
 
 [workspace.package]
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
@@ -12,8 +12,8 @@ repository = "https://github.com/kadirtikil/onyx"
 [workspace.dependencies]
 # Downloads Microsoft's ONNX Runtime release (`onyx::runtime::install_runtime`).
 flate2 = "1"
-# Laravel Rust is in beta: pinned exactly, bumped only after the test suite passes on the new version.
-laravel-rust = { version = "0.4", default-features = false }
+# Laravel Rust is in beta: patch releases are allowed, a new minor only after the test suite passes on it.
+laravel-rust = { version = "0.5", default-features = false }
 # ONNX Runtime 1.31. Pinned exactly while 2.0 is a release candidate. `load-dynamic`: nothing is linked or downloaded
 # at build time; Onyx loads Microsoft's official library at run time (see `runtime/library.rs` for why not pyke's
 # builds). `ndarray` is left out, tensors are built from plain vectors.
